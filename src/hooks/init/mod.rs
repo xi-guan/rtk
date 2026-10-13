@@ -1486,6 +1486,11 @@ fn prompt_telemetry_consent() -> Result<()> {
 
     use crate::core::config::ConsentQuestion;
 
+    // no telemetry URL compiled in → nothing to consent to
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return Ok(());
+    }
+
     let config = crate::core::config::Config::load().unwrap_or_default();
     let question = config.telemetry.consent_question();
     if question == ConsentQuestion::NotNeeded {
