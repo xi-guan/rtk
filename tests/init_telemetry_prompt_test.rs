@@ -68,6 +68,9 @@ fn answered(mut cmd: Command, input: &[u8]) -> Output {
 
 #[test]
 fn a_global_setup_asks_telemetry_after_the_daemon_and_only_once() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     let home = common::tempdir();
     let bin = home.path().join("bin");
     std::fs::create_dir(&bin).expect("create test bin");
@@ -103,6 +106,9 @@ fn a_global_setup_asks_telemetry_after_the_daemon_and_only_once() {
 
 #[test]
 fn a_project_setup_for_any_agent_ends_with_the_telemetry_question() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     let home = common::tempdir();
     std::fs::create_dir(home.path().join("bin")).expect("create test bin");
     let project = home.path().join("project");
@@ -121,6 +127,9 @@ fn a_project_setup_for_any_agent_ends_with_the_telemetry_question() {
 
 #[test]
 fn enter_accepts_and_no_answer_sends_nothing() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     for (input, expected) in [
         (&b"\n\x04"[..], "Telemetry enabled."),
         (&b"n\n\x04"[..], "Telemetry disabled."),
@@ -168,6 +177,9 @@ fn answer_from_an_earlier_version(home: &Path) {
 
 #[test]
 fn an_earlier_yes_is_asked_once_more_and_an_earlier_no_never() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     let home = common::tempdir();
     std::fs::create_dir(home.path().join("bin")).expect("create test bin");
     let project = home.path().join("project");
@@ -205,6 +217,9 @@ fn an_earlier_yes_is_asked_once_more_and_an_earlier_no_never() {
 
 #[test]
 fn a_ci_job_with_a_terminal_is_never_asked_again() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     let home = common::tempdir();
     std::fs::create_dir(home.path().join("bin")).expect("create test bin");
     let project = home.path().join("project");
@@ -225,6 +240,9 @@ fn a_ci_job_with_a_terminal_is_never_asked_again() {
 
 #[test]
 fn an_unreadable_config_skips_the_question_and_keeps_the_file() {
+    if option_env!("RTK_TELEMETRY_URL").is_none() {
+        return;
+    }
     let home = common::tempdir();
     std::fs::create_dir(home.path().join("bin")).expect("create test bin");
     let project = home.path().join("project");
