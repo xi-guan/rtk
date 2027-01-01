@@ -71,15 +71,27 @@ setup *flags="":
 
 # ── sync ──────────────────────────────────────────────
 
-# sync fork with upstream, then rebase local changes on top
-pull:
+# move develop to the newest upstream release (or the given tag), keeping local commits on top
+pull tag="":
     #!/usr/bin/env bash
     set -euo pipefail
-    echo "→ syncing fork with upstream on GitHub"
-    gh repo sync xi-guan/rtk
-    echo "→ pulling from origin with rebase"
-    git pull --rebase --autostash origin develop
-    echo "✓ pull complete"
+    echo "→ fetching upstream release tags"
+    git fetch --no-tags upstream 'refs/tags/v*:refs/tags/v*'
+    target="{{ tag }}"
+    if [[ -z "$target" ]]; then
+        tags=$(git tag --list 'v*' --sort=-v:refname)
+        target=$(grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags") || { echo "✗ no release tag found"; exit 1; }
+    fi
+    git rev-parse --verify --quiet "$target^{commit}" >/dev/null || { echo "✗ unknown tag $target"; exit 1; }
+    if git merge-base --is-ancestor "$target" develop; then
+        echo "✓ develop already has $target"
+        exit 0
+    fi
+    base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' develop)
+    git merge-base --is-ancestor "$base" "$target" || { echo "✗ $target does not contain $base"; exit 1; }
+    echo "→ moving develop from $base to $target"
+    git rebase --autostash --onto "$target" "$base" develop
+    echo "✓ develop at $target ($(git rev-list --count "$target"..develop) local commits)"
 
 # ── manage ────────────────────────────────────────────
 
@@ -114,13 +126,14 @@ clean target="":
         exit 0
     fi
     command -v fzf >/dev/null || { echo "fzf required: brew install fzf"; exit 1; }
+    cargo_size() { cargo clean --dry-run "$@" 2>&1 | sed -n 's/.*Summary [0-9]* files, \(.*\) total.*/\1/p'; }
     items=()
-    if [[ -d target ]]; then
-        size=$(du -sh target 2>/dev/null | cut -f1)
+    size=$(cargo_size)
+    if [[ -n "$size" ]]; then
         items+=("target ($size) — cargo build artifacts")
     fi
-    if [[ -d target/release ]]; then
-        size=$(du -sh target/release 2>/dev/null | cut -f1)
+    size=$(cargo_size --release)
+    if [[ -n "$size" ]]; then
         items+=("release ($size) — release build only")
     fi
     if compgen -G "src/**/snapshots/*\.snap.new" > /dev/null 2>&1; then
@@ -142,15 +155,15 @@ clean target="":
 
 [private]
 _clean-target:
-    @echo "removing target/"
-    @rm -rf target
-    @echo "✓ target/ removed"
+    @echo "removing cargo build artifacts (target/ + build-dir)"
+    @cargo clean
+    @echo "✓ build artifacts removed"
 
 [private]
 _clean-release:
-    @echo "removing target/release/"
-    @rm -rf target/release
-    @echo "✓ target/release/ removed"
+    @echo "removing release build artifacts (target/ + build-dir)"
+    @cargo clean --release
+    @echo "✓ release build artifacts removed"
 
 [private]
 _clean-snapshots:
